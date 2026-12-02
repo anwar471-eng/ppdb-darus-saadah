@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PPDB LeadControl & Evaluasi Operasional — SMK Darus Sa'adah</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .status-cold { background-color: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+    .status-warm { background-color: #fef3c7; color: #b45309; border-color: #fde68a; }
+    .status-hot { background-color: #ffe4e6; color: #be123c; border-color: #fecdd3; }
+    .status-closing { background-color: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+    .overdue-pulse { animation: pulseBorder 2s infinite; }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.25); }
+      50% { box-shadow: 0 0 0 5px rgba(225, 29, 72, 0); }
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Top Navigation & Status Header -->
+  <header class="bg-gradient-to-r from-emerald-900 via-teal-800 to-slate-900 text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span id="cloudBadge" class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">
+              <span id="cloudDot" class="w-2 h-2 rounded-full bg-amber-300"></span>
+              <span id="cloudStatusText">Menghubungkan Cloud...</span>
+            </span>
+            <span class="text-xs text-emerald-200 bg-white/10 px-2.5 py-0.5 rounded-full border border-white/15">
+              Senin–Sabtu • 07.30–14.00 WIB
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">
+            PPDB LeadControl &amp; Evaluasi Operasional — SMK Darus Sa'adah
+          </h1>
+          <p class="text-xs sm:text-sm text-emerald-100/90 mt-0.5">
+            Jurusan DKV &amp; RPL • Program 80% Praktik &amp; Zero Homework • Integrasi TEFA &amp; Client Hunt
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openSupabaseModal()" class="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl border border-white/20 transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            Pengaturan Supabase
+          </button>
+          <button type="button" onclick="syncNow()" class="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Sinkronkan
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Tabs -->
+      <div class="flex gap-2 mt-4 pt-3 border-t border-white/15">
+        <button id="tabBtn1" type="button" onclick="switchTab('tab1')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-white text-emerald-950 shadow cursor-pointer transition">
+          <span>1. Input &amp; Daftar Prospek</span>
+          <span id="totalLeadsBadge" class="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-extrabold">0</span>
+        </button>
+        <button id="tabBtn2" type="button" onclick="switchTab('tab2')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-white/10 hover:bg-white/20 text-white cursor-pointer transition">
+          <span>2. Rekap Performa PIC &amp; Analisis</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- ==================== TAB 1: INPUT & DAFTAR PROSPEK ==================== -->
+    <section id="tab1" class="space-y-6">
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+        <!-- Form Input Calon Siswa Baru (7 cols) -->
+        <div class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Form Input Calon Siswa Baru</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Catat prospek sosialisasi SMP/MTs, kunjungan sekolah, atau rujukan alumni &amp; mitra.</p>
+            </div>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200">
+              Real-Time Cloud
+            </span>
+          </div>
+
+          <form id="leadForm" onsubmit="handleAddLead(event)" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- PIC -->
+              <div>
+                <label for="picSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Nama Guru / PIC <span class="text-rose-600">*</span>
+                </label>
+                <div class="flex gap-2">
+                  <select id="picSelect" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 outline-none"></select>
+                  <button type="button" onclick="addNewPicPrompt()" title="Tambah Nama Guru / PIC Baru" class="shrink-0 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-300 cursor-pointer transition">
+                    + PIC
+                  </button>
+                </div>
+              </div>
+
+              <!-- Nama Calon Siswa -->
+              <div>
+                <label for="namaInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Nama Lengkap Calon Siswa <span class="text-rose-600">*</span>
+                </label>
+                <input id="namaInput" type="text" required placeholder="Contoh: Muhammad Rizky Pratama" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Asal Sekolah -->
+              <div>
+                <label for="asalInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Asal SMP / MTs / Lokasi <span class="text-rose-600">*</span>
+                </label>
+                <input id="asalInput" type="text" required placeholder="Contoh: SMPN 1 Sukaraja / MTs Al-Falah" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 outline-none" />
+              </div>
+
+              <!-- Nomor WhatsApp -->
+              <div>
+                <label for="waInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Nomor WhatsApp Siswa / Orang Tua <span class="text-rose-600">*</span>
+                </label>
+                <input id="waInput" type="tel" required placeholder="Contoh: 081234567890" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <!-- Jurusan -->
+              <div>
+                <label for="jurusanSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Minat Jurusan <span class="text-rose-600">*</span>
+                </label>
+                <select id="jurusanSelect" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 outline-none">
+                  <option value="DKV">DKV - Desain Komunikasi Visual</option>
+                  <option value="RPL">RPL - Rekayasa Perangkat Lunak</option>
+                </select>
+              </div>
+
+              <!-- Sumber Lead -->
+              <div>
+                <label for="sumberSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Sumber Lead <span class="text-rose-600">*</span>
+                </label>
+                <select id="sumberSelect" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 outline-none">
+                  <option value="Sosialisasi SMP">Sosialisasi SMP</option>
+                  <option value="Kunjungan / Walk-in">Kunjungan / Walk-in</option>
+                  <option value="Media Sosial / WA">Media Sosial / WA</option>
+                  <option value="Rujukan Alumni / Guru">Rujukan Alumni / Guru</option>
+                  <option value="Event / TEFA / Client Hunt">Event / TEFA / Client Hunt</option>
+                </select>
+              </div>
+
+              <!-- Jadwal Follow-Up -->
+              <div>
+                <label for="followupDateInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Jadwal Follow-Up Berikutnya
+                </label>
+                <input id="followupDateInput" type="date" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 outline-none" />
+              </div>
+            </div>
+
+            <!-- Status Prospek Awal -->
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                Status Prospek Awal <span class="text-rose-600">*</span>
+              </label>
+              <div id="statusSelector" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button type="button" data-status="Cold" onclick="selectFormStatus('Cold')" class="status-opt p-3 rounded-xl border-2 text-left transition cursor-pointer border-sky-500 bg-sky-50/90">
+                  <div class="text-sm font-extrabold text-sky-800">COLD</div>
+                  <div class="text-[11px] text-sky-700 mt-0.5">Baru kenal / tanya info</div>
+                </button>
+                <button type="button" data-status="Warm" onclick="selectFormStatus('Warm')" class="status-opt p-3 rounded-xl border-2 text-left transition cursor-pointer border-slate-200 bg-white hover:border-amber-300">
+                  <div class="text-sm font-extrabold text-amber-800">WARM</div>
+                  <div class="text-[11px] text-amber-700 mt-0.5">Sudah respon / tertarik</div>
+                </button>
+                <button type="button" data-status="Hot" onclick="selectFormStatus('Hot')" class="status-opt p-3 rounded-xl border-2 text-left transition cursor-pointer border-slate-200 bg-white hover:border-rose-300">
+                  <div class="text-sm font-extrabold text-rose-800">HOT</div>
+                  <div class="text-[11px] text-rose-700 mt-0.5">Siap daftar / survei</div>
+                </button>
+                <button type="button" data-status="Closing" onclick="selectFormStatus('Closing')" class="status-opt p-3 rounded-xl border-2 text-left transition cursor-pointer border-slate-200 bg-white hover:border-emerald-300">
+                  <div class="text-sm font-extrabold text-emerald-800">CLOSING</div>
+                  <div class="text-[11px] text-emerald-700 mt-0.5">Sudah daftar ulang</div>
+                </button>
+              </div>
+              <input type="hidden" id="statusInput" value="Cold" />
+            </div>
+
+            <!-- Catatan -->
+            <div>
+              <label for="catatanInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Catatan Singkat Prospek / Kebutuhan Orang Tua
+              </label>
+              <textarea id="catatanInput" rows="2" placeholder="Contoh: Orang tua menanyakan jadwal praktik DKV dan biaya awal tahun ajaran..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 outline-none"></textarea>
+            </div>
+
+            <div class="pt-2 flex flex-wrap items-center justify-end gap-3">
+              <button type="reset" onclick="resetFormState()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 cursor-pointer transition">
+                Bersihkan Form
+              </button>
+              <button id="submitLeadBtn" type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-sm cursor-pointer transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                Simpan Calon Siswa
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Panduan Kriteria Status Prospek (5 cols) -->
+        <div class="xl:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+          <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-lg font-bold text-slate-900">Panduan Kriteria Status Prospek</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Samakan standar penilaian status di seluruh PIC agar rekap dan prioritas follow-up akurat.</p>
+          </div>
+
+          <div class="space-y-3">
+            <div class="p-3.5 rounded-xl bg-sky-50/80 border border-sky-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wide text-sky-900">Cold — Baru Kenal / Tanya Info</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-sky-200/70 text-sky-900">Target Follow-up ≤ 3 Hari</span>
+              </div>
+              <p class="text-xs text-sky-800 mt-1 leading-relaxed">
+                Baru mengisi daftar hadir sosialisasi SMP/MTs, menanyakan brosur/info umum, atau belum merespons pesan pertama.
+              </p>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wide text-amber-900">Warm — Sudah Respon / Tertarik</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-200/70 text-amber-900">Target Follow-up ≤ 2 Hari</span>
+              </div>
+              <p class="text-xs text-amber-800 mt-1 leading-relaxed">
+                Aktif berdiskusi soal jurusan DKV atau RPL, tertarik dengan program 80% praktik &amp; zero homework, serta sedang berdiskusi dengan orang tua.
+              </p>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-rose-50/80 border border-rose-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wide text-rose-900">Hot — Siap Daftar / Survei Sekolah</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-200/70 text-rose-900">Prioritas ≤ 1 Hari</span>
+              </div>
+              <p class="text-xs text-rose-800 mt-1 leading-relaxed">
+                Sudah menjadwalkan kunjungan/survei ke SMK Darus Sa'adah, meminta tautan pendaftaran resmi, atau siap melengkapi berkas awal.
+              </p>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wide text-emerald-900">Closing — Sudah Daftar Ulang</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-200/70 text-emerald-900">Tercapai</span>
+              </div>
+              <p class="text-xs text-emerald-800 mt-1 leading-relaxed">
+                Resmi menyelesaikan proses pendaftaran/daftar ulang sebagai calon peserta didik baru SMK Darus Sa'adah.
+              </p>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+            <strong class="text-slate-800">Indikator Overdue:</strong> Prospek berstatus <em>Cold</em> (&gt;3 hari), <em>Warm</em> (&gt;2 hari), atau <em>Hot</em> (&gt;1 hari) sejak <code>last_followup</code> maupun jadwal follow-up yang terlewat otomatis ditandai <span class="font-bold text-rose-600">OVERDUE</span>.
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Daftar Prospek -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-100 pb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Daftar Prospek Calon Siswa</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Ubah status langsung dengan 1 klik, kirim pesan WhatsApp otomatis sesuai jurusan, atau saring per PIC &amp; status.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="exportToExcel()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              Ekspor Excel (.xlsx)
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <input id="searchInput" type="text" oninput="renderLeads()" placeholder="Cari nama, asal SMP, atau No. WA..." class="lg:col-span-2 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm focus:bg-white focus:border-teal-600 outline-none" />
+
+          <select id="filterPic" onchange="renderLeads()" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 focus:bg-white focus:border-teal-600 outline-none">
+            <option value="ALL">Semua PIC</option>
+          </select>
+
+          <select id="filterStatus" onchange="renderLeads()" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 focus:bg-white focus:border-teal-600 outline-none">
+            <option value="ALL">Semua Status</option>
+            <option value="Cold">Cold</option>
+            <option value="Warm">Warm</option>
+            <option value="Hot">Hot</option>
+            <option value="Closing">Closing</option>
+          </select>
+
+          <select id="filterJurusan" onchange="renderLeads()" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 focus:bg-white focus:border-teal-600 outline-none">
+            <option value="ALL">Semua Jurusan</option>
+            <option value="DKV">DKV</option>
+            <option value="RPL">RPL</option>
+          </select>
+        </div>
+
+        <!-- Quick Status Filter Chips + Overdue Toggle -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div id="statusChips" class="flex flex-wrap gap-1.5">
+            <button type="button" data-chip="ALL" onclick="setQuickStatusFilter('ALL')" class="chip-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-900 text-white cursor-pointer">Semua</button>
+            <button type="button" data-chip="Cold" onclick="setQuickStatusFilter('Cold')" class="chip-btn px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800 hover:bg-sky-200 cursor-pointer">Cold</button>
+            <button type="button" data-chip="Warm" onclick="setQuickStatusFilter('Warm')" class="chip-btn px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 cursor-pointer">Warm</button>
+            <button type="button" data-chip="Hot" onclick="setQuickStatusFilter('Hot')" class="chip-btn px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 hover:bg-rose-200 cursor-pointer">Hot</button>
+            <button type="button" data-chip="Closing" onclick="setQuickStatusFilter('Closing')" class="chip-btn px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 cursor-pointer">Closing</button>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-bold text-rose-700 cursor-pointer select-none">
+            <input id="onlyOverdueCheckbox" type="checkbox" onchange="renderLeads()" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500" />
+            Hanya Tampilkan OVERDUE
+          </label>
+        </div>
+
+        <!-- Leads List Container -->
+        <div id="leadsListContainer" class="space-y-3 pt-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: REKAP PERFORMA PIC & ANALISIS ==================== -->
+    <section id="tab2" class="hidden space-y-6">
+      <!-- 7 KPI Cards -->
+      <div id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3"></div>
+
+      <!-- Action Buttons for Report -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Evaluasi Operasional &amp; Rekap Performa Tim PIC</h2>
+          <p class="text-xs text-slate-500">Pantau rasio disiplin follow-up, distribusi status Cold/Warm/Hot/Closing, dan salin ringkasan laporan WA.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="copyWaSummary()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white cursor-pointer transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            Salin Laporan WA
+          </button>
+          <button type="button" onclick="exportToExcel()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Ekspor Excel (2 Sheet)
+          </button>
+        </div>
+      </div>
+
+      <!-- PIC Performance Table -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100">
+          <h3 class="text-base font-bold text-slate-900">Tabel Rekap Performa per Guru / PIC</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                <th class="py-3 px-4 font-bold">Nama PIC</th>
+                <th class="py-3 px-3 font-bold text-center">Total</th>
+                <th class="py-3 px-3 font-bold text-center text-sky-700">Cold</th>
+                <th class="py-3 px-3 font-bold text-center text-amber-700">Warm</th>
+                <th class="py-3 px-3 font-bold text-center text-rose-700">Hot</th>
+                <th class="py-3 px-3 font-bold text-center text-emerald-700">Closing</th>
+                <th class="py-3 px-3 font-bold text-center">Overdue</th>
+                <th class="py-3 px-4 font-bold text-right">Disiplin Follow-Up</th>
+              </tr>
+            </thead>
+            <tbody id="picTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Charts Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Distribusi Status Prospek (Cold / Warm / Hot / Closing)</h3>
+          <div class="h-72">
+            <canvas id="statusChartCanvas"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Perbandingan Volume &amp; Closing per PIC</h3>
+          <div class="h-72">
+            <canvas id="picChartCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 Pilar Analisis Strategis -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-2">
+          <span class="inline-block text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-teal-100 text-teal-900">Pilar 1 • Konversi &amp; Pipeline</span>
+          <h4 class="text-base font-bold text-slate-900">Percepatan Hot ke Closing</h4>
+          <p id="pilar1Text" class="text-xs text-slate-600 leading-relaxed"></p>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-2">
+          <span class="inline-block text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">Pilar 2 • Disiplin Follow-Up</span>
+          <h4 class="text-base font-bold text-slate-900">Eliminasi Prospek Overdue</h4>
+          <p id="pilar2Text" class="text-xs text-slate-600 leading-relaxed"></p>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-2">
+          <span class="inline-block text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-900">Pilar 3 • Kekuatan Jurusan &amp; TEFA</span>
+          <h4 class="text-base font-bold text-slate-900">Komposisi DKV vs RPL</h4>
+          <p id="pilar3Text" class="text-xs text-slate-600 leading-relaxed"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Pengaturan Supabase -->
+  <div id="supabaseModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5">
+      <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900">Pengaturan Koneksi Supabase Real-Time</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Gunakan Project URL dan Publishable / Anon Key agar input seluruh guru/PIC tersinkronisasi langsung.</p>
+        </div>
+        <button type="button" onclick="closeSupabaseModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2 cursor-pointer">&times;</button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label for="sbUrlInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            Supabase Project URL
+          </label>
+          <input id="sbUrlInput" type="url" placeholder="https://nkaqwmculnzlowifbbet.supabase.co" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-mono focus:bg-white focus:border-teal-600 outline-none" />
+        </div>
+
+        <div>
+          <label for="sbKeyInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            Supabase Publishable / Anon Key
+          </label>
+          <input id="sbKeyInput" type="text" placeholder="sb_publishable_... atau eyJ..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-mono focus:bg-white focus:border-teal-600 outline-none" />
+          <p class="text-[11px] text-amber-700 mt-1">Catatan: Jangan masukkan <code>secret</code> atau <code>service_role</code> key ke aplikasi web sisi klien.</p>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Skrip SQL Setup Tabel &amp; RLS</span>
+            <button type="button" onclick="copySqlScript()" class="text-xs font-bold text-teal-700 hover:text-teal-900 underline cursor-pointer">
+              Salin SQL Setup Tabel
+            </button>
+          </div>
+          <pre id="sqlSetupCode" class="bg-slate-900 text-emerald-200 text-[11px] p-3.5 rounded-xl overflow-x-auto leading-relaxed">create table if not exists public.ppdb_leads (
+  id text primary key,
+  nama text not null,
+  asal_sekolah text,
+  no_wa text,
+  pic text not null,
+  jurusan text not null,
+  sumber text,
+  status text not null default 'Cold',
+  catatan text,
+  last_followup date default current_date,
+  created_at timestamptz default now()
+);
+
+grant usage on schema public to anon, authenticated;
+grant all on table public.ppdb_leads to anon, authenticated;
+
+alter table public.ppdb_leads enable row level security;
+
+drop policy if exists "Allow public all" on public.ppdb_leads;
+create policy "Allow public all"
+on public.ppdb_leads
+for all
+to anon, authenticated
+using (true)
+with check (true);</pre>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+        <button type="button" onclick="useLocalFallbackMode()" class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer">
+          Pakai Mode Lokal (localStorage)
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeSupabaseModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
+            Batal
+          </button>
+          <button type="button" onclick="saveAndTestSupabase()" class="px-4 py-2 rounded-xl text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white cursor-pointer">
+            Tes &amp; Simpan Koneksi
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Konfigurasi default Supabase proyek ppdb-darus-saadah (publishable key publik)
+    const DEFAULT_SUPABASE_URL = 'https://nkaqwmculnzlowifbbet.supabase.co';
+    const DEFAULT_SUPABASE_KEY = 'sb_publishable_dN7l3keanJuQUbuahXLuJQ_Yg_sObF5';
+
+    const STORAGE_LEADS_KEY = 'ppdb_darus_saadah_leads_v1';
+    const STORAGE_PICS_KEY = 'ppdb_darus_saadah_pics_v1';
+    const STORAGE_SB_URL_KEY = 'ppdb_darus_saadah_sb_url_v1';
+    const STORAGE_SB_KEY_KEY = 'ppdb_darus_saadah_sb_key_v1';
+    const STORAGE_MODE_KEY = 'ppdb_darus_saadah_mode_v1';
+
+    const DEFAULT_PICS = [
+      'Bu Anggun',
+      'Bu Iha',
+      'Bu Nisa',
+      'Bu Bilqis',
+      'Bu Nada',
+      'Pak Resa',
+      'Pak Teja'
+    ];
+
+    let leads = [];
+    let pics = [...DEFAULT_PICS];
+    let supabaseClient = null;
+    let realtimeChannel = null;
+    let isCloudConnected = false;
+    let statusChartInstance = null;
+    let picChartInstance = null;
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colorMap = {
+        success: 'bg-emerald-900 text-emerald-50 border-emerald-600',
+        error: 'bg-rose-900 text-rose-50 border-rose-600',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+      el.className = `px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium ${colorMap[type] || colorMap.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3400);
+    }
+
+    function setCloudBadgeState(connected, customText = '') {
+      isCloudConnected = connected;
+      const badge = document.getElementById('cloudBadge');
+      const dot = document.getElementById('cloudDot');
+      const text = document.getElementById('cloudStatusText');
+
+      if (connected) {
+        badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-300';
+        text.textContent = customText || 'Cloud Terhubung / Real-time Aktif';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-300';
+        text.textContent = customText || 'Mode Lokal Aktif (localStorage)';
+      }
+    }
+
+    function loadLocalState() {
+      try {
+        const savedLeads = localStorage.getItem(STORAGE_LEADS_KEY);
+        if (savedLeads) {
+          const parsed = JSON.parse(savedLeads);
+          if (Array.isArray(parsed)) leads = parsed;
+        }
+        const savedPics = localStorage.getItem(STORAGE_PICS_KEY);
+        if (savedPics) {
+          const parsedPics = JSON.parse(savedPics);
+          if (Array.isArray(parsedPics) && parsedPics.length > 0) {
+            pics = Array.from(new Set([...DEFAULT_PICS, ...parsedPics]));
+          }
+        }
+      } catch (err) {
+        console.warn('Gagal membaca localStorage:', err);
+      }
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_LEADS_KEY, JSON.stringify(leads));
+        localStorage.setItem(STORAGE_PICS_KEY, JSON.stringify(pics));
+      } catch (err) {
+        console.warn('Gagal menyimpan localStorage:', err);
+      }
+    }
+
+    function getActiveSupabaseConfig() {
+      const mode = localStorage.getItem(STORAGE_MODE_KEY);
+      if (mode === 'local') {
+        return { url: '', key: '' };
+      }
+      const url = (localStorage.getItem(STORAGE_SB_URL_KEY) || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, '');
+      const key = (localStorage.getItem(STORAGE_SB_KEY_KEY) || DEFAULT_SUPABASE_KEY).trim();
+      return { url, key };
+    }
+
+    function normalizeLeadRow(row) {
+      return {
+        id: String(row.id || ''),
+        nama: String(row.nama || '').trim(),
+        asal_sekolah: String(row.asal_sekolah || '').trim(),
+        no_wa: String(row.no_wa || '').trim(),
+        pic: String(row.pic || 'Bu Anggun').trim(),
+        jurusan: row.jurusan === 'RPL' ? 'RPL' : 'DKV',
+        sumber: String(row.sumber || 'Sosialisasi SMP').trim(),
+        status: ['Cold', 'Warm', 'Hot', 'Closing'].includes(row.status) ? row.status : 'Cold',
+        catatan: String(row.catatan || '').trim(),
+        last_followup: row.last_followup || new Date().toISOString().slice(0, 10),
+        created_at: row.created_at || new Date().toISOString()
+      };
+    }
+
+    async function initSupabaseConnection(showSuccessToast = false) {
+      const { url, key } = getActiveSupabaseConfig();
+
+      if (realtimeChannel && supabaseClient) {
+        try {
+          await supabaseClient.removeChannel(realtimeChannel);
+        } catch (_) {}
+        realtimeChannel = null;
+      }
+
+      if (!url || !key || !window.supabase) {
+        supabaseClient = null;
+        setCloudBadgeState(false, 'Mode Lokal Aktif (localStorage)');
+        renderAll();
+        return;
+      }
+
+      if (key.startsWith('sb_secret_')) {
+        setCloudBadgeState(false, 'Kunci Secret Diblokir di Browser');
+        showToast('Gunakan Publishable / Anon Key, bukan Secret Key.', 'error');
+        renderAll();
+        return;
+      }
+
+      try {
+        supabaseClient = window.supabase.createClient(url, key);
+        const { data, error } = await supabaseClient
+          .from('ppdb_leads')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) {
+          throw error;
+        }
+
+        leads = (data || []).map(normalizeLeadRow);
+        leads.forEach((l) => {
+          if (l.pic && !pics.includes(l.pic)) pics.push(l.pic);
+        });
+        saveLocalState();
+        setCloudBadgeState(true, 'Cloud Terhubung / Real-time Aktif');
+
+        realtimeChannel = supabaseClient
+          .channel('ppdb-leads-realtime')
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'ppdb_leads' },
+            async () => {
+              await fetchLeadsFromCloud(false);
+            }
+          )
+          .subscribe();
+
+        populatePicDropdowns();
+        renderAll();
+        if (showSuccessToast) {
+          showToast('Berhasil terhubung ke Supabase! Sinkronisasi real-time aktif.', 'success');
+        }
+      } catch (err) {
+        console.error('Supabase init error:', err);
+        setCloudBadgeState(false, 'Gagal Koneksi Cloud (Mode Lokal)');
+        renderAll();
+        if (showSuccessToast) {
+          showToast(`Koneksi Supabase gagal: ${err.message || err}`, 'error');
+        }
+      }
+    }
+
+    async function fetchLeadsFromCloud(notify = true) {
+      if (!supabaseClient) {
+        renderAll();
+        return;
+      }
+      try {
+        const { data, error } = await supabaseClient
+          .from('ppdb_leads')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        leads = (data || []).map(normalizeLeadRow);
+        leads.forEach((l) => {
+          if (l.pic && !pics.includes(l.pic)) pics.push(l.pic);
+        });
+        saveLocalState();
+        setCloudBadgeState(true, 'Cloud Terhubung / Real-time Aktif');
+        populatePicDropdowns();
+        renderAll();
+        if (notify) showToast('Data berhasil disinkronkan dari Supabase.', 'success');
+      } catch (err) {
+        setCloudBadgeState(false, 'Gagal Koneksi Cloud (Mode Lokal)');
+        renderAll();
+        if (notify) showToast(`Gagal sinkronisasi: ${err.message || err}`, 'error');
+      }
+    }
+
+    async function syncNow() {
+      if (!supabaseClient) {
+        await initSupabaseConnection(true);
+      } else {
+        await fetchLeadsFromCloud(true);
+      }
+    }
+
+    function populatePicDropdowns() {
+      const picSelect = document.getElementById('picSelect');
+      const filterPic = document.getElementById('filterPic');
+      const currentPicVal = picSelect.value;
+      const currentFilterVal = filterPic.value;
+
+      picSelect.innerHTML = pics
+        .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+        .join('');
+
+      filterPic.innerHTML = `<option value="ALL">Semua PIC</option>` + pics
+        .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+        .join('');
+
+      if (currentPicVal && pics.includes(currentPicVal)) {
+        picSelect.value = currentPicVal;
+      }
+      if (currentFilterVal && (currentFilterVal === 'ALL' || pics.includes(currentFilterVal))) {
+        filterPic.value = currentFilterVal;
+      }
+    }
+
+    function addNewPicPrompt() {
+      const inputName = prompt('Masukkan nama lengkap Guru / PIC baru:');
+      if (!inputName) return;
+      const cleanName = inputName.trim();
+      if (!cleanName) return;
+
+      if (!pics.includes(cleanName)) {
+        pics.push(cleanName);
+        saveLocalState();
+        populatePicDropdowns();
+      }
+      document.getElementById('picSelect').value = cleanName;
+      showToast(`PIC "${cleanName}" ditambahkan.`, 'success');
+    }
+
+    function selectFormStatus(status) {
+      document.getElementById('statusInput').value = status;
+      const styles = {
+        Cold: 'border-sky-500 bg-sky-50/90',
+        Warm: 'border-amber-500 bg-amber-50/90',
+        Hot: 'border-rose-500 bg-rose-50/90',
+        Closing: 'border-emerald-500 bg-emerald-50/90'
+      };
+      const inactive = 'border-slate-200 bg-white';
+
+      document.querySelectorAll('.status-opt').forEach((btn) => {
+        const st = btn.getAttribute('data-status');
+        btn.className = `status-opt p-3 rounded-xl border-2 text-left transition cursor-pointer ${st === status ? styles[st] : inactive}`;
+      });
+    }
+
+    function resetFormState() {
+      selectFormStatus('Cold');
+      setDefaultFollowupDate();
+    }
+
+    function setDefaultFollowupDate() {
+      const d = new Date();
+      d.setDate(d.getDate() + 2);
+      const iso = d.toISOString().slice(0, 10);
+      const el = document.getElementById('followupDateInput');
+      if (el) el.value = iso;
+    }
+
+    async function handleAddLead(event) {
+      event.preventDefault();
+      const submitBtn = document.getElementById('submitLeadBtn');
+      submitBtn.disabled = true;
+
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const followupVal = document.getElementById('followupDateInput').value || todayIso;
+      const newLead = normalizeLeadRow({
+        id: 'LEAD-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+        pic: document.getElementById('picSelect').value,
+        nama: document.getElementById('namaInput').value,
+        asal_sekolah: document.getElementById('asalInput').value,
+        no_wa: document.getElementById('waInput').value,
+        jurusan: document.getElementById('jurusanSelect').value,
+        sumber: document.getElementById('sumberSelect').value,
+        status: document.getElementById('statusInput').value,
+        catatan: document.getElementById('catatanInput').value,
+        last_followup: followupVal,
+        created_at: new Date().toISOString()
+      });
+
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from('ppdb_leads').insert([newLead]);
+        if (error) {
+          showToast(`Gagal simpan ke cloud: ${error.message}`, 'error');
+          submitBtn.disabled = false;
+          return;
+        }
+        await fetchLeadsFromCloud(false);
+        showToast(`Prospek "${newLead.nama}" (${newLead.status}) tersimpan di Cloud.`, 'success');
+      } else {
+        leads.unshift(newLead);
+        saveLocalState();
+        renderAll();
+        showToast(`Prospek "${newLead.nama}" (${newLead.status}) tersimpan lokal.`, 'success');
+      }
+
+      document.getElementById('namaInput').value = '';
+      document.getElementById('asalInput').value = '';
+      document.getElementById('waInput').value = '';
+      document.getElementById('catatanInput').value = '';
+      resetFormState();
+      submitBtn.disabled = false;
+    }
+
+    async function updateLeadStatus(id, nextStatus) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const idx = leads.findIndex((item) => item.id === id);
+      if (idx === -1) return;
+
+      if (supabaseClient) {
+        const { error } = await supabaseClient
+          .from('ppdb_leads')
+          .update({ status: nextStatus, last_followup: todayIso })
+          .eq('id', id);
+        if (error) {
+          showToast(`Gagal ubah status: ${error.message}`, 'error');
+          return;
+        }
+        await fetchLeadsFromCloud(false);
+        showToast(`Status diubah menjadi ${nextStatus}.`, 'success');
+      } else {
+        leads[idx].status = nextStatus;
+        leads[idx].last_followup = todayIso;
+        saveLocalState();
+        renderAll();
+        showToast(`Status diubah menjadi ${nextStatus}.`, 'success');
+      }
+    }
+
+    async function deleteLead(id, nama) {
+      if (!confirm(`Hapus data prospek "${nama}"?`)) return;
+
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from('ppdb_leads').delete().eq('id', id);
+        if (error) {
+          showToast(`Gagal menghapus: ${error.message}`, 'error');
+          return;
+        }
+        await fetchLeadsFromCloud(false);
+        showToast(`Data "${nama}" dihapus.`, 'info');
+      } else {
+        leads = leads.filter((item) => item.id !== id);
+        saveLocalState();
+        renderAll();
+        showToast(`Data "${nama}" dihapus.`, 'info');
+      }
+    }
+
+    function isLeadOverdue(lead) {
+      if (lead.status === 'Closing') return false;
+      const now = new Date();
+      const refDateStr = lead.last_followup || lead.created_at;
+      const refDate = new Date(refDateStr);
+      if (isNaN(refDate.getTime())) return false;
+
+      const diffDays = Math.floor((now - refDate) / (1000 * 60 * 60 * 24));
+      const thresholds = { Cold: 3, Warm: 2, Hot: 1 };
+      const limitDays = thresholds[lead.status] ?? 2;
+      return diffDays > limitDays;
+    }
+
+    function formatWaLink(lead) {
+      let digits = String(lead.no_wa || '').replace(/\D/g, '');
+      if (digits.startsWith('0')) {
+        digits = '62' + digits.slice(1);
+      } else if (digits && !digits.startsWith('62')) {
+        digits = '62' + digits;
+      }
+
+      const jurusanLabel = lead.jurusan === 'RPL'
+        ? 'Rekayasa Perangkat Lunak (RPL)'
+        : 'Desain Komunikasi Visual (DKV)';
+
+      const pesan = `Assalamu'alaikum Kak/Bapak/Ibu ${lead.nama}, perkenalkan saya ${lead.pic} dari tim PPDB SMK Darus Sa'adah. Terima kasih atas ketertarikannya pada jurusan ${jurusanLabel} (program 80% praktik & zero homework). Apakah ada info pendaftaran atau jadwal kunjungan ke sekolah yang ingin ditanyakan?`;
+
+      return `https://wa.me/${digits}?text=${encodeURIComponent(pesan)}`;
+    }
+
+    function setQuickStatusFilter(status) {
+      document.getElementById('filterStatus').value = status;
+      renderLeads();
+    }
+
+    function getFilteredLeads() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const picFilter = document.getElementById('filterPic').value;
+      const statusFilter = document.getElementById('filterStatus').value;
+      const jurusanFilter = document.getElementById('filterJurusan').value;
+      const onlyOverdue = document.getElementById('onlyOverdueCheckbox').checked;
+
+      return leads.filter((item) => {
+        if (picFilter !== 'ALL' && item.pic !== picFilter) return false;
+        if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
+        if (jurusanFilter !== 'ALL' && item.jurusan !== jurusanFilter) return false;
+        if (onlyOverdue && !isLeadOverdue(item)) return false;
+
+        if (q) {
+          const hay = `${item.nama} ${item.asal_sekolah} ${item.no_wa} ${item.pic} ${item.catatan}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderLeads() {
+      document.getElementById('totalLeadsBadge').textContent = String(leads.length);
+
+      const currentStatusFilter = document.getElementById('filterStatus').value;
+      document.querySelectorAll('.chip-btn').forEach((btn) => {
+        const chipVal = btn.getAttribute('data-chip');
+        if (chipVal === currentStatusFilter) {
+          btn.classList.add('ring-2', 'ring-offset-1', 'ring-slate-900');
+        } else {
+          btn.classList.remove('ring-2', 'ring-offset-1', 'ring-slate-900');
+        }
+      });
+
+      const container = document.getElementById('leadsListContainer');
+      const filtered = getFilteredLeads();
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 px-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/70">
+            <p class="text-sm font-bold text-slate-700">Belum ada data calon siswa yang sesuai filter.</p>
+            <p class="text-xs text-slate-500 mt-1">Silakan input calon siswa baru pada form di atas atau ubah kriteria penyaringan.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const badgeStyle = {
+        Cold: 'status-cold',
+        Warm: 'status-warm',
+        Hot: 'status-hot',
+        Closing: 'status-closing'
+      };
+
+      container.innerHTML = filtered.map((lead) => {
+        const overdue = isLeadOverdue(lead);
+        const waHref = formatWaLink(lead);
+
+        return `
+          <div class="p-4 rounded-xl border ${overdue ? 'border-rose-400 bg-rose-50/30 overdue-pulse' : 'border-slate-200 bg-white'} hover:border-slate-300 transition">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-base font-extrabold text-slate-900">${escapeHtml(lead.nama)}</span>
+                  <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full border ${badgeStyle[lead.status] || 'status-cold'}">${escapeHtml(lead.status)}</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200">${escapeHtml(lead.jurusan)}</span>
+                  ${overdue ? `<span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-600 text-white">OVERDUE</span>` : ''}
+                </div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                  <span><strong>PIC:</strong> ${escapeHtml(lead.pic)}</span>
+                  <span>•</span>
+                  <span><strong>Asal:</strong> ${escapeHtml(lead.asal_sekolah || '-')}</span>
+                  <span>•</span>
+                  <span><strong>WA:</strong> ${escapeHtml(lead.no_wa || '-')}</span>
+                  <span>•</span>
+                  <span><strong>Sumber:</strong> ${escapeHtml(lead.sumber || '-')}</span>
+                  <span>•</span>
+                  <span><strong>Follow-Up:</strong> ${escapeHtml(lead.last_followup || '-')}</span>
+                </div>
+                ${lead.catatan ? `<p class="text-xs text-slate-500 pt-0.5">${escapeHtml(lead.catatan)}</p>` : ''}
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                ${['Cold', 'Warm', 'Hot', 'Closing'].map((st) => {
+                  const active = lead.status === st;
+                  return `<button type="button" onclick="updateLeadStatus('${escapeHtml(lead.id)}', '${st}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'}">${st}</button>`;
+                }).join('')}
+
+                <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                  Chat WA
+                </a>
+
+                <button type="button" onclick="deleteLead('${escapeHtml(lead.id)}', '${escapeHtml(lead.nama)}')" title="Hapus Prospek" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-700 hover:bg-rose-50 border border-rose-200 cursor-pointer transition">
+                  Hapus
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function computePicStats() {
+      const allPicNames = Array.from(new Set([...pics, ...leads.map((l) => l.pic).filter(Boolean)]));
+      return allPicNames.map((picName) => {
+        const items = leads.filter((l) => l.pic === picName);
+        const total = items.length;
+        const cold = items.filter((l) => l.status === 'Cold').length;
+        const warm = items.filter((l) => l.status === 'Warm').length;
+        const hot = items.filter((l) => l.status === 'Hot').length;
+        const closing = items.filter((l) => l.status === 'Closing').length;
+        const overdue = items.filter((l) => isLeadOverdue(l)).length;
+        const onTime = Math.max(0, total - overdue);
+        const disciplinePct = total > 0 ? Math.round((onTime / total) * 100) : 100;
+
+        return { picName, total, cold, warm, hot, closing, overdue, disciplinePct };
+      });
+    }
+
+    function renderAnalytics() {
+      const total = leads.length;
+      const coldCount = leads.filter((l) => l.status === 'Cold').length;
+      const warmCount = leads.filter((l) => l.status === 'Warm').length;
+      const hotCount = leads.filter((l) => l.status === 'Hot').length;
+      const closingCount = leads.filter((l) => l.status === 'Closing').length;
+      const overdueCount = leads.filter((l) => isLeadOverdue(l)).length;
+      const conversionPct = total > 0 ? Math.round((closingCount / total) * 100) : 0;
+
+      const kpis = [
+        { label: 'Total Prospek', value: total, cls: 'bg-white border-slate-200 text-slate-900' },
+        { label: 'Cold', value: coldCount, cls: 'bg-sky-50 border-sky-200 text-sky-900' },
+        { label: 'Warm', value: warmCount, cls: 'bg-amber-50 border-amber-200 text-amber-900' },
+        { label: 'Hot', value: hotCount, cls: 'bg-rose-50 border-rose-200 text-rose-900' },
+        { label: 'Closing', value: closingCount, cls: 'bg-emerald-50 border-emerald-200 text-emerald-900' },
+        { label: 'Overdue', value: overdueCount, cls: 'bg-red-50 border-red-300 text-red-900' },
+        { label: 'Konversi Closing', value: `${conversionPct}%`, cls: 'bg-teal-50 border-teal-200 text-teal-900' }
+      ];
+
+      document.getElementById('kpiGrid').innerHTML = kpis.map((k) => `
+        <div class="p-3.5 rounded-2xl border shadow-xs ${k.cls}">
+          <div class="text-[11px] font-bold uppercase tracking-wider opacity-75">${k.label}</div>
+          <div class="text-2xl font-extrabold mt-1">${k.value}</div>
+        </div>
+      `).join('');
+
+      const picStats = computePicStats();
+      document.getElementById('picTableBody').innerHTML = picStats.map((row) => `
+        <tr class="hover:bg-slate-50/80">
+          <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(row.picName)}</td>
+          <td class="py-3 px-3 text-center font-extrabold">${row.total}</td>
+          <td class="py-3 px-3 text-center font-semibold text-sky-700">${row.cold}</td>
+          <td class="py-3 px-3 text-center font-semibold text-amber-700">${row.warm}</td>
+          <td class="py-3 px-3 text-center font-semibold text-rose-700">${row.hot}</td>
+          <td class="py-3 px-3 text-center font-bold text-emerald-700">${row.closing}</td>
+          <td class="py-3 px-3 text-center font-bold ${row.overdue > 0 ? 'text-rose-600' : 'text-slate-500'}">${row.overdue}</td>
+          <td class="py-3 px-4 text-right">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-extrabold ${row.disciplinePct >= 80 ? 'bg-emerald-100 text-emerald-800' : row.disciplinePct >= 60 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}">
+              ${row.disciplinePct}%
+            </span>
+          </td>
+        </tr>
+      `).join('');
+
+      const dkvCount = leads.filter((l) => l.jurusan === 'DKV').length;
+      const rplCount = leads.filter((l) => l.jurusan === 'RPL').length;
+
+      document.getElementById('pilar1Text').textContent = total === 0
+        ? 'Belum ada prospek tercatat. Mulai catat calon siswa berstatus Cold, Warm, Hot, dan Closing untuk memantau laju konversi.'
+        : `Terdapat ${hotCount} prospek berstatus Hot dan ${closingCount} prospek Closing dari total ${total} prospek (rasio konversi ${conversionPct}%). Prioritaskan panggilan/kunjungan langsung untuk seluruh prospek Hot.`;
+
+      document.getElementById('pilar2Text').textContent = overdueCount === 0
+        ? 'Seluruh prospek aktif berada dalam jadwal follow-up yang tepat waktu tanpa tunggakan overdue.'
+        : `Terdapat ${overdueCount} prospek melewati batas jadwal follow-up (OVERDUE). Segera lakukan tindak lanjut per PIC agar potensi siswa tidak beralih ke sekolah lain.`;
+
+      document.getElementById('pilar3Text').textContent = total === 0
+        ? 'Distribusi minat jurusan DKV dan RPL akan tampil otomatis setelah data prospek masuk.'
+        : `Minat tercatat pada DKV sebanyak ${dkvCount} prospek dan RPL sebanyak ${rplCount} prospek. Manfaatkan portofolio karya siswa dan proyek TEFA/Client Hunt sebagai bukti nyata program 80% praktik.`;
+
+      renderCharts(coldCount, warmCount, hotCount, closingCount, picStats);
+    }
+
+    function renderCharts(cold, warm, hot, closing, picStats) {
+      const statusCtx = document.getElementById('statusChartCanvas').getContext('2d');
+      if (statusChartInstance) statusChartInstance.destroy();
+      statusChartInstance = new Chart(statusCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Cold', 'Warm', 'Hot', 'Closing'],
+          datasets: [{
+            data: [cold, warm, hot, closing],
+            backgroundColor: ['#0284c7', '#d97706', '#e11d48', '#16a34a'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom' }
+          }
+        }
+      });
+
+      const picCtx = document.getElementById('picChartCanvas').getContext('2d');
+      if (picChartInstance) picChartInstance.destroy();
+      picChartInstance = new Chart(picCtx, {
+        type: 'bar',
+        data: {
+          labels: picStats.map((p) => p.picName),
+          datasets: [
+            {
+              label: 'Total Prospek',
+              data: picStats.map((p) => p.total),
+              backgroundColor: '#0f766e',
+              borderRadius: 6
+            },
+            {
+              label: 'Closing',
+              data: picStats.map((p) => p.closing),
+              backgroundColor: '#16a34a',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0 } }
+          },
+          plugins: {
+            legend: { position: 'bottom' }
+          }
+        }
+      });
+    }
+
+    function copyWaSummary() {
+      const total = leads.length;
+      const cold = leads.filter((l) => l.status === 'Cold').length;
+      const warm = leads.filter((l) => l.status === 'Warm').length;
+      const hot = leads.filter((l) => l.status === 'Hot').length;
+      const closing = leads.filter((l) => l.status === 'Closing').length;
+      const overdue = leads.filter((l) => isLeadOverdue(l)).length;
+      const picLines = computePicStats()
+        .map((p) => `- ${p.picName}: Total ${p.total} (C:${p.cold} | W:${p.warm} | H:${p.hot} | Cl:${p.closing}) • Disiplin ${p.disciplinePct}%`)
+        .join('\n');
+
+      const summary = [
+        `*REKAP PPDB — SMK DARUS SA'ADAH*`,
+        `Tanggal: ${new Date().toLocaleDateString('id-ID')}`,
+        `Total Prospek: *${total}* | Cold: *${cold}* | Warm: *${warm}* | Hot: *${hot}* | Closing: *${closing}* | Overdue: *${overdue}*`,
+        ``,
+        `*Rekap per PIC:*`,
+        picLines
+      ].join('\n');
+
+      navigator.clipboard.writeText(summary)
+        .then(() => showToast('Ringkasan laporan WhatsApp berhasil disalin.', 'success'))
+        .catch(() => showToast('Gagal menyalin otomatis ke clipboard.', 'error'));
+    }
+
+    function exportToExcel() {
+      if (!window.XLSX) {
+        showToast('Pustaka Excel belum termuat.', 'error');
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+      const leadsRows = leads.map((l, i) => ({
+        No: i + 1,
+        ID: l.id,
+        PIC: l.pic,
+        Nama_Calon_Siswa: l.nama,
+        Asal_Sekolah: l.asal_sekolah,
+        No_WA: l.no_wa,
+        Jurusan: l.jurusan,
+        Sumber_Lead: l.sumber,
+        Status: l.status,
+        Overdue: isLeadOverdue(l) ? 'YA' : 'TIDAK',
+        Last_FollowUp: l.last_followup,
+        Catatan: l.catatan
+      }));
+
+      const picRows = computePicStats().map((p) => ({
+        PIC: p.picName,
+        Total_Prospek: p.total,
+        Cold: p.cold,
+        Warm: p.warm,
+        Hot: p.hot,
+        Closing: p.closing,
+        Overdue: p.overdue,
+        Disiplin_FollowUp_Pct: p.disciplinePct
+      }));
+
+      const wsLeads = XLSX.utils.json_to_sheet(leadsRows.length ? leadsRows : [{ Info: 'Belum ada data prospek' }]);
+      const wsPics = XLSX.utils.json_to_sheet(picRows);
+
+      XLSX.utils.book_append_sheet(wb, wsLeads, 'Daftar Prospek');
+      XLSX.utils.book_append_sheet(wb, wsPics, 'Rekap PIC');
+
+      const filename = `PPDB_Darus_Saadah_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      XLSX.writeFile(wb, filename);
+      showToast(`File ${filename} berhasil diunduh.`, 'success');
+    }
+
+    function switchTab(tabId) {
+      const isTab1 = tabId === 'tab1';
+      document.getElementById('tab1').classList.toggle('hidden', !isTab1);
+      document.getElementById('tab2').classList.toggle('hidden', isTab1);
+
+      const btn1 = document.getElementById('tabBtn1');
+      const btn2 = document.getElementById('tabBtn2');
+
+      if (isTab1) {
+        btn1.className = 'tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-white text-emerald-950 shadow cursor-pointer transition';
+        btn2.className = 'tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-white/10 hover:bg-white/20 text-white cursor-pointer transition';
+      } else {
+        btn2.className = 'tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-white text-emerald-950 shadow cursor-pointer transition';
+        btn1.className = 'tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-white/10 hover:bg-white/20 text-white cursor-pointer transition';
+        renderAnalytics();
+      }
+    }
+
+    function openSupabaseModal() {
+      const { url, key } = getActiveSupabaseConfig();
+      document.getElementById('sbUrlInput').value = url || DEFAULT_SUPABASE_URL;
+      document.getElementById('sbKeyInput').value = key || DEFAULT_SUPABASE_KEY;
+      document.getElementById('supabaseModal').classList.remove('hidden');
+    }
+
+    function closeSupabaseModal() {
+      document.getElementById('supabaseModal').classList.add('hidden');
+    }
+
+    function copySqlScript() {
+      const sqlText = document.getElementById('sqlSetupCode').textContent;
+      navigator.clipboard.writeText(sqlText)
+        .then(() => showToast('Skrip SQL berhasil disalin.', 'success'))
+        .catch(() => showToast('Gagal menyalin SQL.', 'error'));
+    }
+
+    async function saveAndTestSupabase() {
+      const url = document.getElementById('sbUrlInput').value.trim().replace(/\/+$/, '');
+      const key = document.getElementById('sbKeyInput').value.trim();
+
+      if (!url || !key) {
+        showToast('Project URL dan Key wajib diisi.', 'error');
+        return;
+      }
+
+      localStorage.setItem(STORAGE_MODE_KEY, 'cloud');
+      localStorage.setItem(STORAGE_SB_URL_KEY, url);
+      localStorage.setItem(STORAGE_SB_KEY_KEY, key);
+      closeSupabaseModal();
+      await initSupabaseConnection(true);
+    }
+
+    async function useLocalFallbackMode() {
+      localStorage.setItem(STORAGE_MODE_KEY, 'local');
+      closeSupabaseModal();
+      await initSupabaseConnection(false);
+      showToast('Beralih ke Mode Lokal (localStorage).', 'info');
+    }
+
+    function renderAll() {
+      renderLeads();
+      if (!document.getElementById('tab2').classList.contains('hidden')) {
+        renderAnalytics();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      setDefaultFollowupDate();
+      loadLocalState();
+      populatePicDropdowns();
+      renderAll();
+      await initSupabaseConnection(false);
+    });
+  </script>
+</body>
+</html>
